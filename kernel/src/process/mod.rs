@@ -233,7 +233,11 @@ impl Process {
         // parent's children list. Callers that wrap this in Arc (e.g. fork)
         // are responsible for registering the child.
 
-        let id = PID_COUNTER.fetch_add(1, Ordering::Relaxed) as _;
+        let id = if parent.is_none() {
+            crate::mtss::MTSS_PID0
+        } else {
+            PID_COUNTER.fetch_add(1, Ordering::Relaxed) as _
+        };
         // For the very first processes (kernel, init) pgrp/session default to their own PID.
         let pgrp = if pgrp == 0 { id } else { pgrp };
         let session = if session == 0 { id } else { session };
@@ -548,7 +552,7 @@ impl Identity {
     }
 }
 
-static PID_COUNTER: AtomicUsize = AtomicUsize::new(0);
+static PID_COUNTER: AtomicUsize = AtomicUsize::new(crate::mtss::FIRST_USER_PID as usize);
 static KERNEL_PROCESS: Once<Arc<Process>> = Once::new();
 
 /// Global table of all live processes, keyed by PID.
@@ -565,7 +569,7 @@ pub fn PROCESS_STAGE() {
     unsafe {
         KERNEL_PROCESS.init(Arc::new(
             Process::new_with_space(
-                "kernel".into(),
+                "MTSS PID0".into(),
                 None,
                 AddressSpace::new_kernel(super::memory::virt::KERNEL_PAGE_TABLE.get().clone()),
             )

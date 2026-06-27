@@ -44,11 +44,13 @@ pub mod irq;
 pub mod log;
 pub mod memory;
 pub mod module;
+pub mod mtss;
 pub mod panic;
 pub mod percpu;
 pub mod posix;
 pub mod process;
 pub mod sched;
+pub mod supervisor;
 pub mod syscall;
 pub mod uapi;
 pub mod util;
@@ -81,7 +83,7 @@ pub fn init() -> ! {
 
     CpuData::get().online.store(true, Ordering::Release);
     CpuData::get().scheduler.do_yield();
-    unreachable!("The scheduler got back to zinnia::init?");
+    unreachable!("The scheduler got back to ls4::init?");
 }
 
 pub(crate) static INIT: Once<Arc<Process>> = Once::new();
@@ -89,7 +91,8 @@ pub(crate) static INIT: Once<Arc<Process>> = Once::new();
 /// The high-level kernel entry point.
 pub extern "C" fn main(_: usize, _: usize) {
     // Say hello to the console.
-    log!("Zinnia {}", env!("CARGO_PKG_VERSION"));
+    log!("LS4 kernel booting...");
+    log!("LS4 {}", env!("CARGO_PKG_VERSION"));
     log!("Command line: {}", BootInfo::get().command_line.inner());
 
     // Load all initramfs files.
@@ -127,7 +130,17 @@ pub extern "C" fn main(_: usize, _: usize) {
         None => b"/init",
     };
 
-    log!("Starting init \"{}\"", String::from_utf8_lossy(path));
+    mtss::MTSS.initialize_pid0();
+    mtss::MTSS.mark_scheduler_ready();
+    supervisor::SUPERVISOR.init();
+    for row in mtss::boot_status_rows() {
+        log!("{}", row);
+    }
+    for row in supervisor::boot_status_rows() {
+        log!("{}", row);
+    }
+    log!("USERSPACE LOADER   [ STARTED ]");
+    log!("Starting PID1 init \"{}\"", String::from_utf8_lossy(path));
 
     let args = vec![path.to_vec()];
     log!("With arguments:");
@@ -194,6 +207,12 @@ pub extern "C" fn main(_: usize, _: usize) {
         }
     }
 
+    let grant = supervisor::SUPERVISOR.authorize_launch(None, path, supervisor::LaunchKind::Pid1);
+    if !grant.allowed {
+        panic!("Supervisor denied PID1 launch: {:?}", grant.reason);
+    }
+    log!("PID1 IMAGE         [ FOUND ]");
+
     let init_file = {
         File::open(
             init_proc.root_dir.lock().clone(),
@@ -206,8 +225,11 @@ pub extern "C" fn main(_: usize, _: usize) {
         .expect("Unable to read the init executable")
     };
 
+    log!("PID1 ELF           [ OK ]");
+    log!("PID1               [ CREATED ]");
     init_proc
         .clone()
         .fexecve(init_file, path.to_vec(), args, envs)
         .expect("Unable to start the init process");
+    log!("PID1               [ RUNNABLE ]");
 }
