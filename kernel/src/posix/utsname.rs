@@ -1,6 +1,6 @@
 use crate::{uapi::utsname::utsname, util::mutex::spin::SpinMutex};
 
-const SYSNAME: &[u8] = b"Zinnia";
+const SYSNAME: &[u8] = b"LS4";
 const NODENAME: &[u8] = b"localhost";
 const RELEASE: &[u8] = env!("CARGO_PKG_VERSION").as_bytes();
 const VERSION: &[u8] = b"DEFAULT";

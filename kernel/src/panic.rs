@@ -37,7 +37,7 @@ fn panic_handler(info: &PanicInfo) -> ! {
 
     // We write directly to the loggers because something might've happened to the timers.
     log_panic!(
-        "Kernel panic on CPU {}: {}",
+        "LS4 kernel panic on CPU {}: {}",
         CpuData::get().id,
         info.message()
     );

@@ -383,6 +383,15 @@ pub fn execve(path: VirtAddr, argv: VirtAddr, envp: VirtAddr) -> EResult<usize> 
         &identity,
     )?;
 
+    let grant = crate::supervisor::SUPERVISOR.authorize_launch(
+        Some(proc.get_pid()),
+        &path_str,
+        crate::supervisor::LaunchKind::Exec,
+    );
+    if !grant.allowed {
+        return Err(Errno::EPERM);
+    }
+
     proc.fexecve(file, path_str, args, envs)?;
 
     unreachable!("fexecve should never return on success");

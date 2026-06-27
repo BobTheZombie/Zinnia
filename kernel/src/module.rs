@@ -361,8 +361,8 @@ pub fn load(data: &[u8], cmdline: &[u8]) -> EResult<()> {
                 .to_str()
                 .unwrap()
         })
-        // "zinnia.kso" is the kernel itself. We don't actually have to load that :)
-        .filter(|x| *x != "zinnia.kso")
+        // "ls4.kso" is the kernel itself. We don't actually have to load that :)
+        .filter(|x| *x != "ls4.kso")
         .collect::<Vec<_>>();
 
     // TODO: Load dependencies
